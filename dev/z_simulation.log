@@ -1,0 +1,6 @@
+prevalence: 0.077566 
+  method  mean    bias    mcse    sd meanSE cover95
+1  withZ 0.987 -0.0135 0.00877 0.124  0.125   0.945
+2    noZ 0.981 -0.0193 0.00876 0.124  0.124   0.940
+3 pooled 1.146  0.1457 0.00888 0.126  0.125   0.810
+failed draws: 0 

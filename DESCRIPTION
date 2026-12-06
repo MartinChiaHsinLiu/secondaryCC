@@ -1,0 +1,25 @@
+Package: secondaryCC
+Type: Package
+Title: Robust Secondary Regression for Case-Control Omics Data
+Version: 0.99.0
+Authors@R: person("Your", "Name", email = "you@example.org",
+    role = c("aut", "cre"))
+Description: Estimates the regression of a secondary outcome, such as a
+    lipid or metabolite level, on covariates from case-control data. The
+    estimator corrects for the case-control sampling without assuming a
+    distribution for the regression errors (Wei, Carroll, Mueller, Van
+    Keilegom and Chatterjee, 2013, <doi:10.1111/j.1467-9868.2012.01052.x>).
+    Rare-disease and known-prevalence versions are provided, with
+    asymptotic and stratified bootstrap standard errors, and features of a
+    SummarizedExperiment can be analysed in parallel.
+License: Artistic-2.0
+Encoding: UTF-8
+Depends: R (>= 4.3.0)
+Imports: stats, methods, SummarizedExperiment, BiocParallel, S4Vectors
+Suggests: testthat (>= 3.0.0), knitr, rmarkdown, BiocStyle
+VignetteBuilder: knitr
+biocViews: Software, StatisticalMethod, Regression, Lipidomics,
+    Metabolomics
+Config/testthat/edition: 3
+Roxygen: list(markdown = FALSE)
+RoxygenNote: 7.3.1

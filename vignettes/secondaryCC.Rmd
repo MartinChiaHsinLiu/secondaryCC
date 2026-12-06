@@ -1,0 +1,110 @@
+---
+title: "Secondary regression from case-control data with secondaryCC"
+author: "Package maintainer"
+date: "`r Sys.Date()`"
+output: BiocStyle::html_document
+vignette: >
+    %\VignetteIndexEntry{Secondary regression from case-control data}
+    %\VignetteEngine{knitr::rmarkdown}
+    %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+# Introduction
+
+Case-control studies sample cases and controls separately, so the
+association between two covariates in the sample, for example a lipid level
+and body mass index, can differ from the association in the population. This
+happens when the lipid is itself related to the disease. **secondaryCC**
+estimates the population regression of such a secondary outcome \(Y\) on
+covariates \(X\),
+
+\[ Y = \alpha + X\beta + \epsilon, \]
+
+using both cases and controls, without assuming a distribution for
+\(\epsilon\) (only that it is independent of \(X\)). It implements the
+estimator of Wei, Carroll, Müller, Van Keilegom and Chatterjee (2013,
+*Journal of the Royal Statistical Society B* 75, 185-206). The disease model
+is a logistic regression of the case status on \(Y\) and \(X\).
+
+Two versions are available:
+
+- the rare-disease approximation (`prevalence = NULL`), which needs no
+    knowledge of the disease rate;
+- the general version, which needs the disease prevalence in the source
+    population and remains valid when some cases have a non-negligible risk.
+
+# Installation
+
+```{r install, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
+BiocManager::install("secondaryCC")
+```
+
+# One secondary outcome
+
+We simulate a population in which the disease risk depends on both the
+lipid level `y` and the covariate `x`, and draw 200 cases and 200 controls.
+The true slope of `y` on `x` is 1.
+
+```{r simulate}
+library(secondaryCC)
+set.seed(2024)
+N <- 50000
+x <- runif(N)
+y <- x + rnorm(N)
+d <- rbinom(N, 1, plogis(-5.5 + x + 0.5 * y))
+prevalence <- mean(d)
+keep <- c(sample(which(d == 1), 200), sample(which(d == 0), 200))
+cc <- data.frame(y = y[keep], x = x[keep], d = d[keep])
+```
+
+Least squares on the whole case-control sample is biased, and least squares
+on the controls alone is valid for a rare disease but wastes the cases:
+
+```{r naive}
+coef(lm(y ~ x, data = cc))
+coef(lm(y ~ x, data = cc[cc$d == 0, ]))
+```
+
+`secondaryFit()` uses all subjects and corrects for the sampling. Standard
+errors of the slopes come from the asymptotic theory of the paper
+(Theorem 1); a stratified bootstrap is available with `B > 0`.
+
+```{r fit}
+fit <- secondaryFit(cc$y, cc$x, cc$d)
+fit
+fitPrev <- secondaryFit(cc$y, cc$x, cc$d, prevalence = prevalence)
+fitPrev
+```
+
+# Many features: SummarizedExperiment
+
+For omics data, each feature (row) is analysed as a secondary outcome.
+Samples with missing values are dropped for that feature only.
+
+```{r se}
+library(SummarizedExperiment)
+lipids <- rbind(
+    "PC 34:1" = y[keep],
+    "PE 36:2" = 0.5 * x[keep] + rnorm(length(keep)),
+    "TG 52:2" = rnorm(length(keep)))
+lipids["TG 52:2", seq_len(5)] <- NA
+se <- SummarizedExperiment(
+    assays = list(abundance = lipids),
+    colData = DataFrame(status = cc$d, bmi = cc$x))
+res <- secondaryFitSE(se, case = "status", covariates = "bmi",
+    BPPARAM = BiocParallel::SerialParam())
+res
+```
+
+# Session information
+
+```{r sessionInfo}
+sessionInfo()
+```
