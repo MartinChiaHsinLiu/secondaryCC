@@ -15,12 +15,20 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 # Introduction
 
+> **Before you start.** secondaryCC assumes that cases and controls were drawn
+> separately and at random from the same source population, according to the
+> disease status \(D\) only, so that being sampled has nothing to do with the
+> secondary outcome \(Y\) or the covariates \(X\). The data cannot tell you
+> whether this holds: check how the study that produced them recruited its
+> participants (see [The sampling assumption](#the-sampling-assumption)).
+
 Case-control studies sample cases and controls separately, so the
 association between two covariates in the sample, for example a lipid level
 and body mass index, can differ from the association in the population. This
-happens when the lipid is itself related to the disease. **secondaryCC**
-estimates the population regression of such a secondary outcome \(Y\) on
-covariates \(X\),
+happens when the lipid is still related to the disease after accounting for
+the other covariates, and cases and controls differ in those covariates.
+**secondaryCC** estimates the population regression of such a secondary
+outcome \(Y\) on covariates \(X\),
 
 \[ Y = \alpha + X\beta + \epsilon, \]
 
@@ -28,7 +36,7 @@ using both cases and controls, without assuming a distribution for
 \(\epsilon\) (only that it is independent of \(X\)). It implements the
 estimator of Wei, Carroll, Müller, Van Keilegom and Chatterjee (2013,
 *Journal of the Royal Statistical Society B* 75, 185-206). The disease model
-is a logistic regression of the case status on \(Y\) and \(X\).
+is a logistic regression of the case status \(D\) on \(Y\) and \(X\).
 
 Two versions are available:
 
@@ -46,11 +54,244 @@ if (!requireNamespace("BiocManager", quietly = TRUE)) {
 BiocManager::install("secondaryCC")
 ```
 
+# The sampling assumption
+
+The method makes one assumption about how the data were sampled:
+
+> Cases and controls were drawn separately and at random from the same source
+> population, according to the disease status \(D\) only. Whether a person
+> was sampled depends on \(D\) and not on \(Y\) or \(X\).
+
+This is the sampling design of the paper (Section 2.2). It matters because
+the method works out each person's chance of being sampled and re-weights
+accordingly; if the sampling was different, those chances are wrong and the
+correction does not hold. The assumption cannot be verified from the data
+alone; it has to come from the design of the study. Common ways in which it
+is violated are:
+
+- **Matching.** The controls were chosen to match the cases on age, sex or
+    other variables. Individual matching and the frequency matching of
+    Section 4.2 of the paper are not implemented.
+- **Controls from a different population.** For example, the cases come from
+    a hospital and the controls are healthy volunteers recruited separately,
+    so the two groups have different source populations.
+- **Sampling that depends on \(Y\) or \(X\).** For example, only the controls
+    taking lipid-lowering drugs were excluded and the cases were not, or
+    samples below the detection limit (and therefore without a \(Y\) value)
+    were dropped.
+
+To check, read the Methods of the original study: how the participants were
+recruited, where they came from, the inclusion and exclusion criteria, and
+whether there was matching.
+
+## Two scenarios
+
+The method and its assumptions are the same in both scenarios. What differs
+is whether you can confirm the sampling assumption directly, and where the
+prevalence and the variables come from.
+
++------------------+-----------------------------+-----------------------------+
+|                  | Scenario 1: your own (or a  | Scenario 2: someone else's  |
+|                  | collaborator's)             | public case-control data    |
+|                  | case-control data           |                             |
++==================+=============================+=============================+
+| Sampling design  | you can confirm it directly | you can only infer it from  |
+|                  |                             | the publication; if it is   |
+|                  |                             | not stated, you cannot      |
+|                  |                             | confirm it                  |
++------------------+-----------------------------+-----------------------------+
+| Prevalence       | you know the source         | first work out the source   |
+|                  | population, so you know     | population from the         |
+|                  | where to look for the       | publication; if you cannot  |
+|                  | number                      | find a number, do a         |
+|                  |                             | sensitivity analysis        |
++------------------+-----------------------------+-----------------------------+
+| Variables        | \(D\), \(Y\) and \(X\) are  | only what was released;     |
+|                  | what the study collected    | \(X\) happens to be there,  |
+|                  |                             | and \(Y\) may have been     |
+|                  |                             | processed by the authors    |
++------------------+-----------------------------+-----------------------------+
+| Who the result   | the source population you   | the source population of    |
+| describes        | know                        | the original study; be      |
+|                  |                             | cautious if the controls    |
+|                  |                             | were recruited separately   |
++------------------+-----------------------------+-----------------------------+
+| What needs most  | whether the model fits      | first verify the premise    |
+| attention        | (linear, constant spread),  | (sampling on \(D\) only, no |
+|                  | not using the proportion of | matching, cases and         |
+|                  | cases in the sample as the  | controls from the same      |
+|                  | prevalence, and \(X\) not   | source), and only then do   |
+|                  | almost determining \(D\)    | the checks in the left      |
+|                  |                             | column                      |
++------------------+-----------------------------+-----------------------------+
+
+The example of the paper in the next section and the simulation in this
+vignette both belong to scenario 1. Scenario 2 uses the same method, but
+whether the sampling design meets the assumption is for you to verify. The
+README of the package repository lists what to check before using the method
+on public data, in the section "Using public case-control data"
+(<https://github.com/MartinChiaHsinLiu/secondaryCC>).
+
+# Why a correction is needed
+
+Wei et al. (2013) illustrate the method with a case-control study of
+prostate cancer (749 cases and 781 controls). The study was designed to test
+whether vitamin D biomarkers and genetic variants in the vitamin D pathway
+are associated with the risk of prostate cancer. The authors used the same
+participants to ask a different question: do variants in the vitamin D
+receptor (*VDR*) gene influence the serum level of 25(OH)D? In the notation
+of the paper and of this package, \(D\) is the case status (prostate cancer,
+the disease status the study sampled on), \(Y\) is serum 25(OH)D (a
+continuous outcome), and \(X\) is one SNP (0, 1 or 2 copies of the variant
+allele) together with age groups.
+
+**In one sentence.** To collect enough cases, a case-control study includes
+cases at a much higher proportion than they have in the population. If the
+cases differ from the controls in both \(Y\) and \(X\), a regression of \(Y\)
+on \(X\) in the sample is distorted by this excess of cases. secondaryCC first
+estimates how the disease depends on \(Y\) and \(X\), uses that to give each
+participant the weight that person would carry in the population, and then
+estimates the regression of \(Y\) on \(X\) in the re-weighted sample. The rest
+of this section follows the example step by step.
+
+## How the people were sampled
+
+A case-control study samples on \(D\): cases are found first, and the
+controls are drawn from people without prostate cancer. The paper does not
+give the size of the source population or the prevalence, so here is a
+made-up example: the source population has 1,000,000 men, 1% of whom
+(10,000) have prostate cancer.
+
+| | Population (assumed) | Sampled | Fraction sampled | Each stands for |
+|---|---|---|---|---|
+| Cases | 10,000 | 749 | about 7.5% | about 13 people |
+| Controls | 990,000 | 781 | about 0.08% | about 1,270 people |
+| Share of cases | 1% | 49% | - | back to 1% after weighting |
+
+A case is about 95 times as likely to be sampled as a control, so cases make
+up almost half of the sample but only 1% of the population. The size of the
+population is there only to make the arithmetic easy; what matters is how many
+cases and controls were sampled, and that cases are 1% of the population.
+
+## Why the pooled analysis is biased
+
+The bias arises because the cases are related to both \(Y\) and \(X\), and the
+sampling multiplies their share in the sample. The numbers below are made up,
+and exaggerated to make the mechanism visible; they are not the data of the
+paper:
+
+- Suppose the SNP has no effect at all on 25(OH)D, so the true slope is 0.
+    (The paper cites earlier work that considers an effect of *VDR* variants
+    on 25(OH)D unlikely, so this is not far-fetched.)
+- Carriers of the variant are more likely to have prostate cancer: 30% of the
+    controls and 45% of the cases carry it.
+- People with a lower 25(OH)D are also more likely to have prostate cancer: on
+    the log scale the cases average 0.3 below the controls, whatever their
+    genotype.
+
+In a sample of 749 cases and 781 controls:
+
+1. Among carriers, 59% are cases; among non-carriers, only 43% are.
+2. Cases have lower 25(OH)D, so the cases pull the average of the carriers
+    down more: by about 0.3 * (0.59 - 0.43) = 0.05.
+3. A pooled regression therefore finds lower 25(OH)D in carriers, as if the
+    SNP lowered it. The cases cause this, not the SNP.
+
+In the real population the cases are only 1%: 1.5% of the carriers and 0.8%
+of the non-carriers are cases, and the averages of the two groups differ by
+only about 0.3 * (0.015 - 0.008) = 0.002, practically 0. So the sampling
+causes the bias: it raises the share of cases from 1% to almost half, which
+magnifies the association of cases with \(Y\) and \(X\) more than twentyfold and
+mixes it into the relationship between \(Y\) and \(X\). (This is a simplified
+calculation to show the mechanism, not an exact derivation.)
+
+The bias needs two conditions at once: (1) among people with the same \(X\),
+\(Y\) still predicts the disease (`thetaY` is not 0), and (2) cases and
+controls differ in \(X\). The two questions the original study wanted to
+answer, whether 25(OH)D is associated with prostate cancer and whether the
+genetic variants are, correspond to these two conditions, and one does not
+know beforehand whether they hold. If one condition fails (for example
+`thetaY` = 0), the pooled analysis is roughly fine; the simulations in the
+paper agree: with `thetaY` = 0 the pooled analysis has no problem (Table 1 of
+the paper).
+
+The controls are drawn from people without the disease; when the disease is
+rare, their relationship between \(Y\) and \(X\) is close to the population's,
+so a regression on the 781 controls is valid. But it discards the 749 cases,
+almost half of the participants.
+
+## What secondaryCC corrects, and how
+
+It corrects the part of the sample that counts the cases too much: each
+participant gets back the weight he or she has in the population. In concept
+there are three steps, shown with the example above:
+
+1. Estimate the disease model. A logistic regression of \(D\) on \(Y\) and \(X\)
+    in the sample describes how the disease depends on \(Y\) and \(X\)
+    (`thetaY` and so on). Case-control sampling distorts only the intercept of
+    this regression, not the slopes; the intercept is restored with the
+    prevalence in the source population (which can be skipped when the disease
+    is rare). This step tells the method why cases and controls differ in
+    \(Y\) and \(X\).
+2. Give each participant a weight that is roughly the inverse of the chance of
+    being sampled. Cases had a high chance, so their weight is small; controls
+    had a low chance, so their weight is large. In the made-up numbers above
+    each case stands for about 13 people of the population and each control for
+    about 1,270; after weighting, the cases are 1% again and the controls 99%.
+3. Under these weights, solve the estimating equation of the paper (which uses
+    the assumption that the error is independent of \(X\)) to obtain the
+    population regression of \(Y\) on \(X\).
+
+Back to the SNP: after weighting, the cases are 1% and the averages of
+carriers and non-carriers differ by only about 0.002, so the estimate returns
+to the true value 0. The actual method is more involved than this
+description: the estimating equation of the paper weights every pair of
+participants (this is why an n by n weight matrix is needed, and why the
+computing time grows quickly with the sample size), and the weights also use
+the disease model, so they differ from person to person. This is only the
+idea.
+
+## Who chooses `thetaY`?
+
+Nobody does: it is not set by the user. `thetaY` is a property of the data:
+among people with the same \(X\), each unit increase in \(Y\) multiplies the
+odds of disease by some factor, and `thetaY` is the logarithm of that factor.
+`thetaY` = 0 means that \(Y\) is unrelated to the disease; `thetaY` = 0.5
+means that each unit increase in \(Y\) multiplies the odds by about 1.65.
+secondaryCC estimates it from the data, and you find it in
+`fit$disease["thetaY"]`. The simulations of the paper set it to 0, 0.25 and
+0.5 because in a simulation the authors choose the truth, to see how the
+methods behave at different strengths; it is not a parameter for the user to
+choose.
+
+You do not need to know `thetaY` beforehand, nor to run the analysis with
+several values and compare. That is the reason to use the method: with normal
+errors it has little bias at `thetaY` = 0 and 0.5 (Table 1 of the paper: mean
+estimates of 1.001 and 0.989 for a true value of 1; for the limits with skewed
+errors and larger `thetaY` see the section "Assumptions and limitations" of
+the README), whereas the pooled analysis is reliable only when `thetaY` is
+close to 0. It is still a good idea to compare the secondaryCC result with a
+regression on the controls only, as a check.
+
+## The results reported in the paper
+
+None of the three SNPs is significant, and both methods reach the same
+conclusion; but the 95% confidence intervals of the method of the paper (the
+method that secondaryCC implements) are 23% to 35% shorter than those from the
+controls only (computed from the intervals in Table 3 of the paper). The paper
+takes the square of the ratio of the interval lengths as the efficiency: 1.68,
+2.36 and 2.25 for the three SNPs, which it reads as gains in efficiency of
+68%, 136% and 125%. These are the results reported in the paper; this package
+does not have the data and cannot reproduce them. The simulation in the next
+section makes the same kind of comparison on data where the truth is known.
+
 # One secondary outcome
 
 We simulate a population in which the disease risk depends on both the
 lipid level `y` and the covariate `x`, and draw 200 cases and 200 controls.
-The true slope of `y` on `x` is 1.
+The true slope of `y` on `x` is 1. We draw the cases and controls ourselves,
+separately and at random, so the sampling assumption holds by construction:
+this is scenario 1.
 
 ```{r simulate}
 library(secondaryCC)
@@ -64,8 +305,11 @@ keep <- c(sample(which(d == 1), 200), sample(which(d == 0), 200))
 cc <- data.frame(y = y[keep], x = x[keep], d = d[keep])
 ```
 
-Least squares on the whole case-control sample is biased, and least squares
-on the controls alone is valid for a rare disease but wastes the cases:
+On average, least squares on the whole case-control sample is biased, and
+least squares on the controls alone is valid for a rare disease but wastes
+the cases. A single sample is noisy, so the estimates below can lie on either
+side of the truth; the README of the package repeats the comparison on 200
+fresh samples.
 
 ```{r naive}
 coef(lm(y ~ x, data = cc))

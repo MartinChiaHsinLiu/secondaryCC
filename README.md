@@ -4,7 +4,7 @@
 
 English · [繁體中文](README.zh-TW.md)
 
-A case–control study is often reused to ask a question that is not about the disease itself, for example *how does each lipid change with age, sex or BMI?* A regression on the case–control sample then gives biased answers whenever the measurement itself predicts the disease, because the cases were sampled on purpose. **secondaryCC** estimates the population regression of a continuous *secondary outcome* (a lipid, a metabolite or any other quantitative omics feature) on covariates, using both cases and controls and without assuming a distribution for the regression errors.
+A case–control study is often reused to ask a question that is not about the disease itself, for example *how does each lipid change with age, sex or BMI?* A regression on the case–control sample then gives biased answers when the measurement still predicts the disease after accounting for the covariates and cases and controls differ in those covariates, because the cases were sampled on purpose. **secondaryCC** estimates the population regression of a continuous *secondary outcome* (a lipid, a metabolite or any other quantitative omics feature) on covariates, using both cases and controls and without assuming a distribution for the regression errors.
 
 It implements the estimator of Wei, Carroll, Müller, Van Keilegom and Chatterjee (2013, *Journal of the Royal Statistical Society B*) and adds covariates that enter the disease model only, a wrapper that fits every feature of a `SummarizedExperiment`, and asymptotic and bootstrap standard errors.
 
@@ -23,15 +23,147 @@ res <- secondaryFitSE(se, case = "status",         # every feature of a
 
 ### The situation
 
-You have a case–control sample, say 400 people with a disease and 400 without, and an omics measurement for each participant. The study was built to compare cases with controls. Now you want to describe the *population* the sample came from: how a lipid depends on age, sex, BMI or a genotype. That lipid is the secondary outcome.
+You have a case–control sample, say 400 people with a disease and 400 without, and an omics measurement for each participant. The study was built to compare cases with controls. Now you want to describe the *population* the sample came from: how a lipid depends on age, sex, BMI or a genotype. That lipid is the secondary outcome. Throughout, D denotes the disease status (`d`: 1 for cases, 0 for controls), Y the secondary outcome (`y`) and X the covariates (`x`), as in the paper and in the function arguments.
 
-The sample is not a random draw from the population. Cases are over-represented, and when the lipid itself predicts the disease, its relationship with the covariates inside the sample differs from the one in the population. The usual analyses each have a cost:
+The sample is not a random draw from the population. Cases are over-represented, and when the lipid still predicts the disease after accounting for the covariates and cases and controls differ in those covariates, its relationship with the covariates inside the sample differs from the one in the population. The usual analyses each have a cost:
 
 | Analysis | Data used | Issue |
 |---|---|---|
-| Ordinary regression on all samples ("pooled") | cases and controls | biased whenever the outcome itself predicts the disease |
+| Ordinary regression on all samples ("pooled") | cases and controls | biased when the outcome still predicts the disease after accounting for the covariates and cases and controls differ in the covariates |
 | Ordinary regression on the controls only | controls | roughly valid when the disease is rare, but the cases are thrown away, so estimates are less precise |
 | **secondaryCC** | cases and controls, re-weighted | corrects for the sampling and uses every sample |
+
+### Why a correction is needed
+
+**The study and the question.** Wei et al. (2013) illustrate the method with a case–control study of prostate cancer (749 cases and 781 controls). The study was designed to test whether vitamin D biomarkers and genetic variants in the vitamin D pathway are associated with the risk of prostate cancer. The authors used the same participants to ask a different question: do variants in the vitamin D receptor (*VDR*) gene influence the serum level of 25(OH)D?
+
+In the notation of the paper and of this package, D is the case status (prostate cancer, the disease status the study sampled on), Y is serum 25(OH)D (a continuous outcome), and X is one SNP (0, 1 or 2 copies of the variant allele) together with age groups.
+
+**In one sentence.** To collect enough cases, a case–control study includes cases at a much higher proportion than they have in the population. If the cases differ from the controls in both Y and X, a regression of Y on X in the sample is distorted by this excess of cases. secondaryCC first estimates how the disease depends on Y and X, uses that to give each participant the weight that person would carry in the population, and then estimates the regression of Y on X in the re-weighted sample. The rest of this section follows the example step by step.
+
+**How the people were sampled.** A case–control study samples on D: cases are found first, and the controls are drawn from people without prostate cancer. The paper does not give the size of the source population or the prevalence, so here is a made-up example: the source population has 1,000,000 men, 1% of whom (10,000) have prostate cancer.
+
+| | Population (assumed) | Sampled | Fraction sampled | Each sampled person stands for |
+|---|---|---|---|---|
+| Cases | 10,000 | 749 | about 7.5% | about 13 people |
+| Controls | 990,000 | 781 | about 0.08% | about 1,270 people |
+| Share of cases | 1% | 49% | — | back to 1% after weighting |
+
+A case is about 95 times as likely to be sampled as a control, so cases make up almost half of the sample but only 1% of the population. The size of the population is there only to make the arithmetic easy; what matters is how many cases and controls were sampled, and that cases are 1% of the population.
+
+**Why the pooled analysis is biased.** The bias arises because the cases are related to both Y and X, and the sampling multiplies their share in the sample. The numbers below are made up, and exaggerated to make the mechanism visible; they are not the data of the paper:
+
+- Suppose the SNP has no effect at all on 25(OH)D, so the true slope is 0. (The paper cites earlier work that considers an effect of *VDR* variants on 25(OH)D unlikely, so this is not far-fetched.)
+- Carriers of the variant are more likely to have prostate cancer: 30% of the controls and 45% of the cases carry it.
+- People with a lower 25(OH)D are also more likely to have prostate cancer: on the log scale the cases average 0.3 below the controls, whatever their genotype.
+
+In a sample of 749 cases and 781 controls:
+
+1. Among carriers, 59% are cases; among non-carriers, only 43% are.
+2. Cases have lower 25(OH)D, so the cases pull the average of the carriers down more: by about 0.3 × (0.59 − 0.43) ≈ 0.05.
+3. A pooled regression therefore finds lower 25(OH)D in carriers, as if the SNP lowered it. The cases cause this, not the SNP.
+
+In the real population the cases are only 1%: 1.5% of the carriers and 0.8% of the non-carriers are cases, and the averages of the two groups differ by only about 0.3 × (0.015 − 0.008) ≈ 0.002, practically 0. So the sampling causes the bias: it raises the share of cases from 1% to almost half, which magnifies the association of cases with Y and X more than twentyfold and mixes it into the relationship between Y and X. (This is a simplified calculation to show the mechanism, not an exact derivation.)
+
+**When the problem does not arise.** The bias needs two conditions at once: (1) among people with the same X, Y still predicts the disease (`thetaY` is not 0), and (2) cases and controls differ in X. The two questions the original study wanted to answer, whether 25(OH)D is associated with prostate cancer and whether the genetic variants are, correspond to these two conditions, and one does not know beforehand whether they hold. If one condition fails (for example `thetaY` = 0), the pooled analysis is roughly fine; the simulations in the paper agree: with `thetaY` = 0 the pooled analysis has no problem (Table 1 of the paper).
+
+**What about the controls only?** The controls are drawn from people without the disease; when the disease is rare, their relationship between Y and X is close to the population's, so a regression on the 781 controls is valid. But it discards the 749 cases, almost half of the participants.
+
+**What secondaryCC corrects, and how.** It corrects the part of the sample that counts the cases too much: each participant gets back the weight he or she has in the population. In concept there are three steps, shown with the example above:
+
+1. Estimate the disease model. A logistic regression of D on Y and X in the sample describes how the disease depends on Y and X (`thetaY` and so on). Case–control sampling distorts only the intercept of this regression, not the slopes; the intercept is restored with the prevalence in the source population (which can be skipped when the disease is rare). This step tells the method why cases and controls differ in Y and X.
+2. Give each participant a weight that is roughly the inverse of the chance of being sampled. Cases had a high chance, so their weight is small; controls had a low chance, so their weight is large. In the made-up numbers above each case stands for about 13 people of the population and each control for about 1,270; after weighting, the cases are 1% again and the controls 99%.
+3. Under these weights, solve the estimating equation of the paper (which uses the assumption that the error is independent of X) to obtain the population regression of Y on X.
+
+Back to the SNP: after weighting, the cases are 1% and the averages of carriers and non-carriers differ by only about 0.002, so the estimate returns to the true value 0. The actual method is more involved than this description: the estimating equation of the paper weights every pair of participants (this is why an n × n weight matrix is needed, see [Computational cost](#computational-cost)), and the weights also use the disease model, so they differ from person to person. This is only the idea.
+
+**Who chooses `thetaY`?** Nobody does: it is not set by the user. `thetaY` is a property of the data: among people with the same X, each unit increase in Y multiplies the odds of disease by some factor, and `thetaY` is the logarithm of that factor. `thetaY` = 0 means that Y is unrelated to the disease; `thetaY` = 0.5 means that each unit increase in Y multiplies the odds by about 1.65. secondaryCC estimates it from the data, and you find it in `fit$disease["thetaY"]`. The simulations of the paper set it to 0, 0.25 and 0.5 because in a simulation the authors choose the truth, to see how the methods behave at different strengths; it is not a parameter for the user to choose.
+
+You do not need to know `thetaY` beforehand, nor to run the analysis with several values and compare. That is the reason to use the method: with normal errors it has little bias at `thetaY` = 0 and 0.5 (Table 1 of the paper: mean estimates of 1.001 and 0.989 for a true value of 1; for the limits with skewed errors and larger `thetaY` see [Assumptions and limitations](#assumptions-and-limitations)), whereas the pooled analysis is reliable only when `thetaY` is close to 0. It is still a good idea to compare the secondaryCC result with a regression on the controls only, as a check.
+
+**The results reported in the paper.** None of the three SNPs is significant, and both methods reach the same conclusion; but the 95% confidence intervals of the method of the paper (the method that secondaryCC implements) are 23% to 35% shorter than those from the controls only (computed from the intervals in Table 3 of the paper). The paper takes the square of the ratio of the interval lengths as the efficiency: 1.68, 2.36 and 2.25 for the three SNPs, which it reads as gains in efficiency of 68%, 136% and 125%. These are the results reported in the paper; this package does not have the data and cannot reproduce them.
+
+### The sampling assumption
+
+The method makes one assumption about **how the data were sampled**:
+
+> Cases and controls were drawn separately and at random from the same source population, according to the disease status D only. Whether a person was sampled depends on D and not on Y or X.
+
+This is the sampling design of the paper (Section 2.2). It matters because the method works out each person's chance of being sampled and re-weights accordingly; if the sampling was different, those chances are wrong and the correction does not hold. The assumption cannot be verified from the data alone; it has to come from the design of the study. Common ways in which it is violated:
+
+- **Matching.** The controls were chosen to match the cases on age, sex or other variables. Individual matching and the frequency matching of Section 4.2 of the paper are not implemented.
+- **Controls from a different population.** For example, the cases come from a hospital and the controls are healthy volunteers recruited separately, so the two groups have different source populations.
+- **Sampling that depends on Y or X.** For example, only the controls taking lipid-lowering drugs were excluded and the cases were not, or samples below the detection limit (and therefore without a Y value) were dropped.
+
+To check, read the Methods of the original study: how the participants were recruited, where they came from, the inclusion and exclusion criteria, and whether there was matching. For your own or a collaborator's study you already know this; for public data see [Using public case-control data](#using-public-case-control-data).
+
+### Two scenarios
+
+The method and its assumptions are the same in both scenarios. What differs is whether you can confirm the sampling assumption directly, and where the prevalence and the variables come from.
+
+| | Scenario 1: your own (or a collaborator's) case–control data | Scenario 2: someone else's public case–control data |
+|---|---|---|
+| Sampling design | you can confirm it directly | you can only infer it from the publication; if it is not stated, you cannot confirm it |
+| Prevalence | you know the source population, so you know where to look for the number | first work out the source population from the publication; if you cannot find a number, do a sensitivity analysis |
+| Variables | D, Y and X are what the study collected | only what was released; X happens to be there, and Y may have been processed by the authors |
+| Who the result describes | the source population you know | the source population of the original study; be cautious if the controls were recruited separately |
+| What needs most attention | whether the model fits (linear, constant spread), not using the proportion of cases in the sample as the prevalence, and X not almost determining D | first verify the premise (sampling on D only, no matching, cases and controls from the same source), and only then do the checks in the left column |
+
+The example of the paper (see [Why a correction is needed](#why-a-correction-is-needed)) and the validation of this package both belong to scenario 1. Scenario 2 uses the same method, but whether the sampling design meets the assumption (cases and controls drawn separately and at random from the same source population, according to the disease status only) is for you to verify; the next section shows how.
+
+### Using public case-control data
+
+This is scenario 2: you want to study the relationship between **Y and X**, but your data come from a public case–control study that investigated **Y and D**, and the dataset happens to record the clinical factor **X** as well.
+
+| Your question | In secondaryCC | Example |
+|---|---|---|
+| Y: what you want to study; continuous, the outcome of the regression | `y` (usually log-transformed) | the abundance of a lipid |
+| D: the disease status the original study sampled on, 0 or 1 | `d` | 1 for patients, 0 for controls |
+| X: the clinical factors whose relationship with Y you want to know | `x` (one or several) | age, BMI, sex |
+
+secondaryCC answers this question: in the source population of the original study, how does Y change with X (Y ~ X)?
+
+Why not simply regress Y on X in the whole dataset? The original study examined the relationship between Y and D, and its sample was drawn on D. If Y still predicts D after accounting for X (`thetaY` in `fit$disease` is not 0) and cases and controls differ in X (for example the cases are older), a regression on the whole sample is distorted by the sampling. secondaryCC uses cases and controls together and re-weights them to correct the distortion; for a worked example see [Why a correction is needed](#why-a-correction-is-needed).
+
+#### First confirm how the original study sampled
+
+| Your situation | What to do |
+|---|---|
+| The original study sampled on D: cases and controls drawn separately | Applicable; use secondaryCC. |
+| What you want to study is the disease status itself (D and X) | This is an ordinary case–control analysis; use logistic regression (D on X); the odds ratios remain valid in a case–control design. |
+| A cohort or a random sample: nobody was selected on D | Ordinary regression is enough. |
+| Individual matching, or frequency matching on age, sex and so on | Not implemented yet. |
+| Only summary statistics were released, with no participant-level data | It cannot be analysed. |
+
+#### If it applies, check each of these
+
+1. **The original study sampled on D only.** The method assumes that cases and controls were drawn separately and at random from the same source population, according to D only, so that being sampled has nothing to do with Y or X. Read the Methods of the original study to confirm this; pay particular attention to matching, to whether the controls were recruited separately, and to whether the inclusion and exclusion criteria relate to Y or X.
+2. **Participant-level data.** Every participant needs Y, D and X, with no missing values in the rows used. Before taking the logarithm of Y, deal with zeros and NAs yourself (for example values below the detection limit).
+3. **Y suits a linear regression.** Y (usually after a log transformation) is roughly linear in X, and the spread of the residuals does not change with X. Fit `lm()` on the controls and plot the residuals against each X to check.
+4. **You know the prevalence of D, or D is rare.** The number to enter is the proportion of D in the *source population* of the original study, not the proportion of cases in the public dataset (a 1:1 study has 50%). When D is rare (about 1% or less) you can omit `prevalence`. If you cannot find a prevalence and D is not rare, take a plausible value from the original paper, a disease registry or public health statistics, and run a [sensitivity analysis](#sensitivity-to-the-prevalence).
+5. **X must not almost determine D.** It is normal for X to be related to D, and the method puts X into the disease model; the problem arises only when X almost determines D, for example D is diabetes and X is the fasting glucose used to diagnose it. The disease model cannot then be estimated: you may see warnings, `fit$converged` may be `FALSE`, the coefficients in `fit$disease` may be implausibly large, or, with a known prevalence, you may get an error (for example `f() values at end points not of opposite sign`). The method does not apply in that case.
+
+#### Interpreting the result
+
+- The estimate describes the association between Y and X in the *source population* of the original study, not in the general population.
+- The method assumes that cases and controls come from the same source population. If the controls were healthy volunteers recruited separately, this assumption does not hold and the result should be interpreted with caution.
+
+#### Example
+
+```r
+library(secondaryCC)
+## dat: one row per participant, with columns lipid (Y), status (D, 0 or 1),
+## and age, bmi, sex (X)
+x <- model.matrix(~ age + bmi + sex, data = dat)[, -1]    # factors become indicator columns
+fit <- secondaryFit(y = log(dat$lipid), x = x, d = dat$status,
+    prevalence = 0.05)    # illustrative value; omit this argument when D is rare
+fit
+## For comparison: a regression on the controls only (when D is rare the two
+## should agree within sampling error)
+coef(lm(log(lipid) ~ age + bmi + sex, data = dat, subset = status == 0))
+```
+
+How to read the output, confidence intervals and the bootstrap are described in [Usage](#usage); if you have many Y (for example every lipid of a lipidomics dataset), that section also shows how to analyse them one by one with `secondaryFitSE()`.
 
 ### Typical uses
 
@@ -344,7 +476,7 @@ More covariates cost more: at n = 800 a fit with three covariates took about 1.7
 
 | Assumption | In practice | How to look |
 |---|---|---|
-| Sampling on disease status | Cases and controls were drawn separately from the same source population. | The study design. |
+| Sampling on disease status | Cases and controls were drawn separately from the same source population. | The study design; see [The sampling assumption](#the-sampling-assumption). |
 | Linear mean, independent errors | `y = α + xβ + ε`, with `ε` independent of `x` and `z` and otherwise of any distribution. The spread of `y` around the regression line does not change with the covariates. | Plot the residuals of a controls-only fit against each covariate. |
 | Logistic disease model | The log odds of disease are linear in `y`, `x` and `z`. | Fit `glm(d ~ y + x)` and add terms to `x` or `z` where there is curvature. |
 | `z` unrelated to `y` given `x` | Covariates in `z` act on disease risk only. | Regress `y` on `x` and `z` in the controls; `z` should add nothing. |
