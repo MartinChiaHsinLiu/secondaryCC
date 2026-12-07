@@ -3,3 +3,4 @@
 ^\.gitignore$
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^README\.zh-TW\.md$
