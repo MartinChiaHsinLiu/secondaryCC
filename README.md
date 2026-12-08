@@ -81,6 +81,26 @@ Back to the SNP: after weighting, the cases are 1% and the averages of carriers 
 
 You do not need to know `thetaY` beforehand, nor to run the analysis with several values and compare. That is the reason to use the method: with normal errors it has little bias at `thetaY` = 0 and 0.5 (Table 1 of the paper: mean estimates of 1.001 and 0.989 for a true value of 1; for the limits with skewed errors and larger `thetaY` see [Assumptions and limitations](#assumptions-and-limitations)), whereas the pooled analysis is reliable only when `thetaY` is close to 0. It is still a good idea to compare the secondaryCC result with a regression on the controls only, as a check.
 
+**A simulation of the three approaches.** To see the difference described above, we turned the example into a simulation. The numbers used in the simulation are assumed and are not the data of the paper; the script is [`dev/snp_simulation.R`](dev/snp_simulation.R) and the result of every study is in [`dev/snp_simulation.csv`](dev/snp_simulation.csv).
+
+- The population: 1,000,000 men with a disease prevalence of 1%; 30% of them carry the variant allele. The standard deviation of log 25(OH)D is 0.3.
+- The truth: the SNP has no effect on 25(OH)D at all, so the difference between the mean log 25(OH)D of carriers and of non-carriers is 0. This is what we want to estimate.
+- How the disease depends on them: carriers have 1.91 times the odds of disease of non-carriers, and each additional standard deviation (0.3) of log 25(OH)D multiplies the odds by 0.37, that is `thetaY` = −1 / 0.3 ≈ −3.33 per unit. This is close to the made-up numbers above: about 44% of the cases carry the variant (45% above), and the log 25(OH)D of the cases averages about 0.29 below that of the controls (0.3 above).
+- Each study: sample 749 cases and 781 controls on D (the numbers of the example in the paper), estimate that difference in three ways and test at the 5% level whether it is 0: pooled (an ordinary regression on all 1,530 people), controls only (an ordinary regression on the 781 controls), and secondaryCC (`prevalence = 0.01`).
+- Repeat this 200 times, each time generating the population and drawing the sample anew.
+
+| Method | Estimated difference, mean of 200 studies (truth 0) | SD over the 200 studies | Share with p < 0.05 (the truth is no effect, so about 5% is expected) |
+|---|---|---|---|
+| Pooled | −0.0434 | 0.0174 | 67.0% |
+| Controls only | 0.0034 | 0.0229 | 7.5% |
+| secondaryCC | 0.0001 | 0.0156 | 6.0% |
+
+On average the pooled analysis estimates −0.0434: carriers seem to have about 4% lower 25(OH)D, and 67% of the studies claim that the SNP has an effect, although it has none. This is the bias described above, and its size is close to that of the simplified calculation (about 0.05). The controls only and secondaryCC both average close to the true 0, and both claim an effect in a share of studies close to 5% (these are proportions over 200 studies, with a sampling error of about ±3 percentage points). The 0.0034 of the controls only is slightly above 0 because a prevalence of 1% is not zero: the controls lack the cases, which leaves a small bias of about 0.002 (like the 0.002 in the calculation above, it comes from the 1% of cases), far below the standard deviation of 0.0229.
+
+Of these two, secondaryCC is the more precise: its standard deviation is about 32% smaller than that of the controls only, because it also uses the 749 cases, and its average standard error (0.0160) is close to the actual standard deviation (0.0156). `thetaY` and the disease coefficient of the SNP, `thetaG`, are estimated by secondaryCC from the data; over the 200 studies they average −3.34 (truth −3.33) and 0.651 (truth 0.647), so you do not need to know them beforehand.
+
+This is a small simulation designed to illustrate the point, not a formal validation of the package (see [Validation](#validation)). Its setting is also simple: 25(OH)D is normal, the disease model has exactly the form that secondaryCC assumes, and the prevalence is known and correct. It shows where the bias comes from and what the correction achieves under ideal conditions; it does not cover every situation. For the effect of a wrong prevalence see [Sensitivity to the prevalence](#sensitivity-to-the-prevalence), and for other limits see [Assumptions and limitations](#assumptions-and-limitations).
+
 **The results reported in the paper.** None of the three SNPs is significant, and both methods reach the same conclusion; but the 95% confidence intervals of the method of the paper (the method that secondaryCC implements) are 23% to 35% shorter than those from the controls only (computed from the intervals in Table 3 of the paper). The paper takes the square of the ratio of the interval lengths as the efficiency: 1.68, 2.36 and 2.25 for the three SNPs, which it reads as gains in efficiency of 68%, 136% and 125%. These are the results reported in the paper; this package does not have the data and cannot reproduce them.
 
 ### The sampling assumption
