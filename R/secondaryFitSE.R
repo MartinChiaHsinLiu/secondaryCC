@@ -1,3 +1,7 @@
+# Assisted-by: Claude Sonnet 5.5 (Anthropic), used for code format cleanup to
+# meet the Bioconductor package requirements and to change this file for the
+# S4 result class.
+
 #' Per-feature secondary regression for a SummarizedExperiment
 #'
 #' Runs \code{\link{secondaryFit}} on every feature (row) of an assay: each
@@ -95,8 +99,8 @@ secondaryFitSE <- function(se, case, covariates, diseaseCovariates = NULL,
     fit <- tryCatch(secondaryFit(y[ok], x[ok, , drop = FALSE], d[ok],
         z = zk, prevalence = prevalence), error = function(e) NULL)
     good <- !is.null(fit) && isTRUE(fit$converged)
-    est <- if (good) fit$coefficients[colnames(x)] else NA_real_
-    se <- if (good) sqrt(diag(fit$vcov))[colnames(x)] else NA_real_
+    est <- if (good) coef(fit)[colnames(x)] else NA_real_
+    se <- if (good) sqrt(diag(vcov(fit)))[colnames(x)] else NA_real_
     z <- est / se
     data.frame(term = colnames(x), estimate = unname(est),
         se = unname(se), statistic = unname(z),

@@ -1,6 +1,6 @@
 ---
 title: "Secondary regression from case-control data with secondaryCC"
-author: "Package maintainer"
+author: "Martin"
 date: "`r Sys.Date()`"
 output: BiocStyle::html_document
 vignette: >
@@ -12,6 +12,11 @@ vignette: >
 ```{r setup, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
+
+<!-- Assisted-by: Claude Sonnet 5.5 (Anthropic). The sections "Related tools"
+and "Real data: serum lipidomics in PROMIS" and the code of their chunks were
+written with this model; the other sections were edited with it to meet the
+Bioconductor package requirements. -->
 
 # Introduction
 
@@ -44,6 +49,37 @@ Two versions are available:
     knowledge of the disease rate;
 - the general version, which needs the disease prevalence in the source
     population and remains valid when some cases have a non-negligible risk.
+
+The result of `secondaryFit()` is an S4 object of class `SecondaryFit`; read
+it with `coef()`, `vcov()` or `$` (see `?SecondaryFit`).
+
+## Related tools
+
+Other methods have been proposed for the secondary analysis of case-control
+data. On 8 December 2026 we found no other package for this task in
+Bioconductor (release 3.24 and development version 3.25) or in the current
+CRAN package index, so the table also lists tools that are not packages.
+
+| Tool | Method and outcomes | Availability |
+|---|---|---|
+| secondaryCC | Wei et al. (2013): linear regression of a continuous outcome; the error must be independent of the covariates, with no distribution assumed for it; rare-disease approximation or known prevalence; many features at once | Bioconductor |
+| WEE | Song et al. (2016): weighted estimating equations; logistic regression for binary outcomes, linear and quantile regression for continuous outcomes | CRAN package, version 1.0 of 2016; archived from CRAN on 2023-03-24 and still available from the CRAN archive |
+| SPREG | Lin and Zeng (2009): likelihood-based regression of a quantitative or binary secondary phenotype on genotypes and, optionally, environmental variables | program written in C for Linux, from the authors' web site; not an R package |
+| Programs of Ma and Carroll | Ma and Carroll (2016): semiparametric regression that allows the error distribution, and so the spread of the outcome, to depend on the covariates | MATLAB programs from the web site named in their paper; not a package |
+| Weighted regression | each participant is weighted by the inverse of the probability of being sampled, in `lm(weights = )` or with the *survey* package | base R and CRAN; needs the disease prevalence; compared with secondaryCC in the section on real data |
+
+The CRAN package *ODS* also analyses secondary outcomes, but for
+outcome-dependent sampling of a continuous outcome and for case-cohort
+designs, not for case-control designs, so it does not apply to the data that
+secondaryCC is for.
+
+secondaryCC is built for omics data: it fits every feature of a
+`SummarizedExperiment` in parallel, and its rare-disease version needs no
+prevalence. Its scope is narrower than that of some of the tools above. It
+handles a continuous outcome with a linear mean and errors that are
+independent of the covariates; WEE also handles binary and quantile outcomes,
+and the method of Ma and Carroll allows heteroscedastic errors. Matched
+designs are not implemented.
 
 # Installation
 
@@ -278,7 +314,8 @@ regression on the controls only, as a check.
 To see the difference between the three approaches, we turned the example into a
 simulation. The numbers used in the simulation are assumed; they are not the
 data of the paper. The results below come from the script `dev/snp_simulation.R`
-in the GitHub repository (<https://github.com/MartinChiaHsinLiu/secondaryCC>);
+on the `dev-materials` branch of the GitHub repository
+(<https://github.com/MartinChiaHsinLiu/secondaryCC/tree/dev-materials/dev>);
 it takes about 10 minutes on two cores and is not part of the installed package.
 
 - The population has 1,000,000 men and a disease prevalence of 1%; 30% of the
@@ -388,6 +425,16 @@ fitPrev <- secondaryFit(cc$y, cc$x, cc$d, prevalence = prevalence)
 fitPrev
 ```
 
+`coef()` returns the intercept and the slopes, `vcov()` the covariance matrix
+of the slopes, and `fit$disease` the estimates of the disease model,
+including `thetaY`.
+
+```{r accessors}
+coef(fit)
+vcov(fit)
+fit$disease
+```
+
 # Many features: SummarizedExperiment
 
 For omics data, each feature (row) is analysed as a secondary outcome.
@@ -407,6 +454,253 @@ res <- secondaryFitSE(se, case = "status", covariates = "bmi",
     BPPARAM = BiocParallel::SerialParam())
 res
 ```
+
+# Real data: serum lipidomics in PROMIS
+
+The package contains `promisLipids`, a case-control sample made from the
+serum lipidomics of the Pakistan Risk of Myocardial Infarction Study (PROMIS;
+MetaboLights study MTBLS4461; Harshfield et al., 2019). Each row of the
+`SummarizedExperiment` is one of 365 lipids, as the natural log of its signal
+divided by the total signal of the participant. We ask how each lipid depends
+on age and sex: \(Y\) is the lipid, \(X\) is age (in decades from 54 years),
+its square and `female`, and \(D\) is diabetes.
+
+## The data and the truth
+
+The source population is the 4,212 PROMIS participants who have sex, age,
+diabetes status and lipid data; 1,609 of them (38.2%) have diabetes. From them
+we drew 400 participants with diabetes (the "cases") and 400 without (the
+"controls"), separately and at random, so the sampling assumption holds by
+construction: this is scenario 1. The least squares fit of each lipid on age
+and sex in the whole population is stored in `rowData`, so every estimate from
+the sample can be compared with a known truth.
+
+This source population was made for the example. PROMIS is a hospital-based
+case-control study of myocardial infarction, and MetaboLights describes the
+profiled serum samples as coming from healthy participants, so the 4,212 are
+not a sample of a general population. The results below show how the methods
+behave; they are not estimates for a population.
+
+```{r promisData}
+library(SummarizedExperiment)
+data(promisLipids)
+promisLipids
+promisMeta <- metadata(promisLipids)
+table(diabetes = promisLipids$diabetes)
+```
+
+Diabetes is not rare, so the sampling over-represents the cases only
+moderately:
+
+```{r promisFractions}
+nPopulation <- c(controls = promisMeta$populationSize -
+    promisMeta$populationCases, cases = promisMeta$populationCases)
+fraction <- c(controls = 400, cases = 400) / nPopulation
+round(fraction, 3)
+```
+
+A participant with diabetes was sampled with probability
+`r round(fraction[["cases"]], 2)` and one without with probability
+`r round(fraction[["controls"]], 2)`, so a case was
+`r round(fraction[["cases"]] / fraction[["controls"]], 1)` times as likely to
+be sampled as a control. In the SNP example of the section
+[Why a correction is needed](#why-a-correction-is-needed) the ratio was about
+95. The smaller the ratio, the less the sampling distorts a pooled analysis,
+so the pooled analysis should be much closer to the truth here than it was
+there.
+
+## Two lipids
+
+`secondaryFitSE()` needs the covariates as columns of `colData`, so we add
+age in decades from 54 years and its square. The sampling can distort a
+pooled analysis only for a lipid that is associated with diabetes, so to
+illustrate the calls we take the two lipids most strongly associated with
+diabetes in the sample, by the z statistic of a logistic regression that also
+contains the covariates (the slope of \(Y\) in this regression is valid under
+case-control sampling).
+
+```{r promisPick}
+se <- promisLipids
+se$age10 <- (se$age - 54) / 10
+se$age10Squared <- se$age10^2
+covariates <- c("age10", "age10Squared", "female")
+zDiabetes <- apply(assay(se), 1L, function(y) {
+    fit <- glm(se$diabetes ~ y + se$age10 + se$age10Squared + se$female,
+        family = binomial())
+    coef(summary(fit))["y", "z value"]
+})
+pick <- order(abs(zDiabetes), decreasing = TRUE)[seq_len(2L)]
+rownames(se)[pick]
+```
+
+We fit both versions of the method to these two lipids. The known-prevalence
+version uses the prevalence in the 4,212 participants.
+
+```{r promisLive}
+serial <- BiocParallel::SerialParam()
+liveRare <- secondaryFitSE(se[pick, ], case = "diabetes",
+    covariates = covariates, BPPARAM = serial)
+liveKnown <- secondaryFitSE(se[pick, ], case = "diabetes",
+    covariates = covariates, prevalence = promisMeta$prevalence,
+    BPPARAM = serial)
+liveKnown
+```
+
+For the `female` coefficient, the table compares the truth with the pooled
+least squares, the least squares in the controls only, and the two versions
+of secondaryCC.
+
+```{r promisLiveTable}
+cd <- as.data.frame(colData(se))
+femaleEstimates <- function(k) {
+    cd$y <- assay(se)[k, ]
+    formula <- y ~ age10 + age10Squared + female
+    fromFit <- function(res) {
+        res$estimate[res$feature == rownames(se)[k] & res$term == "female"]
+    }
+    c(truth = rowData(se)$truthFemale[k],
+        pooled = coef(lm(formula, cd))[["female"]],
+        controls = coef(lm(formula, cd, subset = diabetes == 0))[["female"]],
+        secondaryCCRare = fromFit(liveRare),
+        secondaryCCPrevalence = fromFit(liveKnown))
+}
+liveTable <- t(vapply(pick, femaleEstimates, numeric(5L)))
+rownames(liveTable) <- rownames(se)[pick]
+round(liveTable, 3)
+```
+
+Two lipids show how the calls and the output look; they say little about
+how the methods compare. That comparison, over all the lipids, follows.
+
+## All 365 lipids
+
+Fitting the 365 lipids with both versions takes about 35 minutes on one
+core, so the vignette does not run it. The script
+`inst/scripts/make-promisResults.R` of the package does, and saved the
+results in `inst/extdata/promisResults.rds`: for every lipid, the estimates
+and standard errors of the three coefficients from the five analyses
+
+- pooled least squares in all 800 participants, which ignores the sampling;
+- least squares in the 400 controls only;
+- weighted regression, with weight prevalence / n1 for a case and
+    (1 - prevalence) / n0 for a control, where n1 and n0 are the numbers of
+    cases and controls;
+- secondaryCC, rare-disease version;
+- secondaryCC, known-prevalence version.
+
+```{r promisResults}
+promisResults <- readRDS(system.file("extdata", "promisResults.rds",
+    package = "secondaryCC"))
+termNames <- c(age10 = "truthAge10", age10Squared = "truthAge10Squared",
+    female = "truthFemale")
+truth <- as.matrix(as.data.frame(rowData(promisLipids))[, termNames])
+promisResults$truth <- truth[cbind(promisResults$feature,
+    match(promisResults$term, names(termNames)))]
+promisResults$error <- promisResults$estimate - promisResults$truth
+methodLabels <- c(pooled = "Pooled least squares",
+    controls = "Controls only", ipw = "Weighted regression",
+    rare = "secondaryCC, rare disease",
+    prevalence = "secondaryCC, known prevalence")
+byMethodAndTerm <- function(x, fun, ...) {
+    out <- tapply(x, promisResults[c("method", "term")], fun, ...)
+    out[names(methodLabels), names(termNames)]
+}
+rmse <- byMethodAndTerm(promisResults$error, function(e) {
+    sqrt(mean(e^2, na.rm = TRUE))
+})
+meanError <- byMethodAndTerm(promisResults$error, mean, na.rm = TRUE)
+meanSE <- byMethodAndTerm(promisResults$se, mean, na.rm = TRUE)
+```
+
+The root mean squared error (RMSE) of the estimates against the population
+values, over the 365 lipids, for each coefficient:
+
+```{r promisRmse}
+rmseTable <- rmse
+rownames(rmseTable) <- methodLabels
+knitr::kable(rmseTable, digits = 3)
+```
+
+For the `female` coefficient, the mean error shows whether a method is
+systematically off, and the mean standard error how precise it claims to be:
+
+```{r promisFemale}
+femaleTable <- cbind("Mean error" = meanError[, "female"],
+    RMSE = rmse[, "female"], "Mean SE" = meanSE[, "female"])
+rownames(femaleTable) <- methodLabels
+knitr::kable(femaleTable, digits = 3)
+```
+
+```{r promisFigure, fig.width = 7, fig.height = 2.9, fig.cap = "Estimate of the female coefficient from the sample against its value in the whole population, one point per lipid. The line is where the estimate equals the truth."}
+panels <- c("controls", "pooled", "prevalence")
+femaleRows <- promisResults[promisResults$term == "female", ]
+limits <- range(femaleRows$truth,
+    femaleRows$estimate[femaleRows$method %in% panels])
+op <- par(mfrow = c(1, 3), mar = c(4, 4, 2.2, 0.6), mgp = c(2.4, 0.7, 0),
+    las = 1)
+for (method in panels) {
+    r <- femaleRows[femaleRows$method == method, ]
+    plot(r$truth, r$estimate, xlim = limits, ylim = limits, type = "n",
+        xlab = "Population value", ylab = "Estimate",
+        main = methodLabels[[method]], cex.main = 0.9)
+    grid(col = "#e6e6e6", lty = 1)
+    abline(0, 1, col = "#666666")
+    points(r$truth, r$estimate, pch = 16, cex = 0.5,
+        col = adjustcolor("#257de0", alpha.f = 0.5))
+    legend("topleft", legend = sprintf("RMSE %.3f", rmse[method, "female"]),
+        bty = "n", cex = 0.85)
+}
+par(op)
+```
+
+What the example shows, for these 365 lipids and this one sample:
+
+- Using the controls only is the least accurate: its RMSE for `female` is
+    `r round(rmse["controls", "female"], 3)`, against
+    `r round(rmse["prevalence", "female"], 3)` for secondaryCC with the known
+    prevalence, and the mean standard error of secondaryCC is
+    `r round(100 * (1 - meanSE["prevalence", "female"] / meanSE["controls", "female"]))`%
+    smaller. The controls-only analysis also has a mean error of
+    `r round(meanError["controls", "female"], 3)`. Using only the controls is
+    justified when the disease is rare, because then the controls resemble the
+    population; with 38% of the participants having diabetes they do not.
+- The pooled analysis is as accurate as secondaryCC, with RMSE
+    `r round(rmse["pooled", "female"], 3)` and
+    `r round(rmse["prevalence", "female"], 3)` respectively. This is expected
+    when the cases are over-sampled only moderately; it is not true in general,
+    as the SNP simulation above shows, where the pooled analysis was wrong in
+    most studies.
+- Weighted regression, which also needs the prevalence, is close but slightly
+    less accurate (RMSE `r round(rmse["ipw", "female"], 3)`).
+- The rare-disease version, which does not need the prevalence, performs
+    like the known-prevalence version here
+    (`r round(rmse["rare", "female"], 3)` and
+    `r round(rmse["prevalence", "female"], 3)`), although diabetes is not
+    rare. Do not expect this in general.
+
+The 365 lipids come from the same 800 participants, so their errors are
+correlated, and differences of a few thousandths between the pooled,
+weighted and secondaryCC rows are within noise. The table is one illustration,
+not a study of the methods: see the simulations above, and the section
+"Validation" of the README of the package repository for repeated samples.
+
+# References
+
+- Harshfield EL, Koulman A, Ziemek D, et al. (2019). An unbiased lipid
+    phenotyping approach to study the genetic determinants of lipids and their
+    association with coronary heart disease risk factors. *Journal of
+    Proteome Research* 18, 2397-2410. doi:10.1021/acs.jproteome.8b00786.
+- Lin DY, Zeng D (2009). Proper analysis of secondary phenotype data in
+    case-control association studies. *Genetic Epidemiology* 33, 256-265.
+- Ma Y, Carroll RJ (2016). Semiparametric estimation in the secondary
+    analysis of case-control studies. *Journal of the Royal Statistical
+    Society B* 78, 127-151.
+- Song X, Ionita-Laza I, Liu M, Reibman J, Wei Y (2016). A general and robust
+    framework for secondary traits analysis. *Genetics* 202, 1329-1343.
+- Wei J, Carroll RJ, Mueller UU, Van Keilegom I, Chatterjee N (2013). Robust
+    estimation for homoscedastic regression in the secondary analysis of
+    case-control data. *Journal of the Royal Statistical Society B* 75,
+    185-206.
 
 # Session information
 

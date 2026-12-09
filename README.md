@@ -2,7 +2,7 @@
 
 **Robust secondary regression for case–control omics data**
 
-English · [繁體中文](README.zh-TW.md)
+English · [繁體中文](https://github.com/MartinChiaHsinLiu/secondaryCC/blob/dev-materials/README.zh-TW.md)
 
 A case–control study is often reused to ask a question that is not about the disease itself, for example *how does each lipid change with age, sex or BMI?* A regression on the case–control sample then gives biased answers when the measurement still predicts the disease after accounting for the covariates and cases and controls differ in those covariates, because the cases were sampled on purpose. **secondaryCC** estimates the population regression of a continuous *secondary outcome* (a lipid, a metabolite or any other quantitative omics feature) on covariates, using both cases and controls and without assuming a distribution for the regression errors.
 
@@ -81,7 +81,7 @@ Back to the SNP: after weighting, the cases are 1% and the averages of carriers 
 
 You do not need to know `thetaY` beforehand, nor to run the analysis with several values and compare. That is the reason to use the method: with normal errors it has little bias at `thetaY` = 0 and 0.5 (Table 1 of the paper: mean estimates of 1.001 and 0.989 for a true value of 1; for the limits with skewed errors and larger `thetaY` see [Assumptions and limitations](#assumptions-and-limitations)), whereas the pooled analysis is reliable only when `thetaY` is close to 0. It is still a good idea to compare the secondaryCC result with a regression on the controls only, as a check.
 
-**A simulation of the three approaches.** To see the difference described above, we turned the example into a simulation. The numbers used in the simulation are assumed and are not the data of the paper; the script is [`dev/snp_simulation.R`](dev/snp_simulation.R) and the result of every study is in [`dev/snp_simulation.csv`](dev/snp_simulation.csv).
+**A simulation of the three approaches.** To see the difference described above, we turned the example into a simulation. The numbers used in the simulation are assumed and are not the data of the paper; the script is [`dev/snp_simulation.R`](https://github.com/MartinChiaHsinLiu/secondaryCC/blob/dev-materials/dev/snp_simulation.R) and the result of every study is in [`dev/snp_simulation.csv`](https://github.com/MartinChiaHsinLiu/secondaryCC/blob/dev-materials/dev/snp_simulation.csv), both on the `dev-materials` branch.
 
 - The population: 1,000,000 men with a disease prevalence of 1%; 30% of them carry the variant allele. The standard deviation of log 25(OH)D is 0.3.
 - The truth: the SNP has no effect on 25(OH)D at all, so the difference between the mean log 25(OH)D of carriers and of non-carriers is 0. This is what we want to estimate.
@@ -326,9 +326,9 @@ secondaryFit(y, x, d, z = NULL, prevalence = NULL, B = 0L,
 | `B` | Number of stratified bootstrap samples; 0 for none. |
 | `tol`, `maxit` | Convergence tolerance and maximum number of Newton iterations. |
 
-Missing values are not allowed in `y`, `x`, `d` or `z`; remove incomplete rows first. The function returns an object of class `secondaryFit`, a list with these elements:
+Missing values are not allowed in `y`, `x`, `d` or `z`; remove incomplete rows first. The function returns an S4 object of class `SecondaryFit` with these slots. Read them with `coef(fit)` (intercept and slopes), `vcov(fit)` (`type = "bootstrap"` for the bootstrap covariance matrix) or `fit$name`, for example `fit$disease`:
 
-| Element | Content |
+| Slot | Content |
 |---|---|
 | `coefficients` | Intercept and slopes of the secondary regression. |
 | `vcov` | Asymptotic covariance matrix of the slopes (Theorem 1 of the paper). |
@@ -512,18 +512,18 @@ Not implemented: the frequency-matched (stratified) weighting of section 4.2 of 
 
 ## Validation
 
-Scripts, logs and the full tables are in [`dev/`](dev); [`dev/validation.md`](dev/validation.md) holds the commands. In short:
+Scripts, logs and the full tables are in [`dev/`](https://github.com/MartinChiaHsinLiu/secondaryCC/tree/dev-materials/dev) on the `dev-materials` branch; [`dev/validation.md`](https://github.com/MartinChiaHsinLiu/secondaryCC/blob/dev-materials/dev/validation.md) holds the commands. In short:
 
 1. **Replication of the paper's simulations** (Tables 1 and 2 of Wei et al., rare disease, 150 or 500 cases and as many controls). With normal errors, and with skewed errors when the disease does not depend on the outcome, the means, standard deviations, coverage and efficiency agree with the paper, using 150–200 data sets instead of 1,000. In those settings the asymptotic standard error matches the Monte Carlo standard deviation within about 10%. The exception is described under [limitations](#assumptions-and-limitations).
 2. **Disease-only covariates**, an extension of the paper's setting that this package adds: a simulation with 200 data sets showed an estimate with no visible bias and an asymptotic standard error that matches the Monte Carlo standard deviation (see [How much does it help?](#how-much-does-it-help)).
-3. **Real data with a known truth.** The whole study population is taken as the truth, and 400 cases and 400 controls are drawn from it repeatedly: NHANES adults (HDL cholesterol, diabetes) and the PROMIS lipidomics study (MetaboLights MTBLS4461, 365 lipids, diabetes). The scripts are in `dev/examples/`.
+3. **Real data with a known truth.** The whole study population is taken as the truth, and 400 cases and 400 controls are drawn from it repeatedly: NHANES adults (HDL cholesterol, diabetes) and the PROMIS lipidomics study (MetaboLights MTBLS4461, 365 lipids, diabetes). The scripts are in `dev/examples/` on the `dev-materials` branch. One sample of the PROMIS data is in the package as `promisLipids`, and the vignette analyses it.
 
 ## Documentation
 
-- Function help: `?secondaryFit` and `?secondaryFitSE`.
+- Function help: `?secondaryFit`, `?secondaryFitSE` and `?SecondaryFit` (the result class); example data: `?promisLipids`.
 - Vignette: `vignette("secondaryCC")` after installing with `build_vignettes = TRUE`.
-- [`dev/method_spec.md`](dev/method_spec.md): the method, equation by equation, as implemented.
-- [`dev/explainer/`](dev/explainer): an illustrated explainer in Traditional Chinese (HTML; download it and open it in a browser).
+- [`dev/method_spec.md`](https://github.com/MartinChiaHsinLiu/secondaryCC/blob/dev-materials/dev/method_spec.md) (`dev-materials` branch): the method, equation by equation, as implemented.
+- [`dev/explainer/`](https://github.com/MartinChiaHsinLiu/secondaryCC/tree/dev-materials/dev/explainer) (`dev-materials` branch): an illustrated explainer in Traditional Chinese (HTML; download it and open it in a browser).
 
 Further reading: Ma Y, Carroll RJ (2016), Semiparametric estimation in the secondary analysis of case–control studies, *J R Stat Soc B* 78:127–151; Tchetgen Tchetgen EJ (2014), A general regression framework for a secondary outcome in case–control studies, *Biostatistics* 15:117–128; Prentice RL, Pyke R (1979), Logistic disease incidence models and case–control studies, *Biometrika* 66:403–411.
 

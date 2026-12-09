@@ -6,12 +6,21 @@
 \alias{secondaryCC-package}
 \title{secondaryCC: robust secondary regression for case-control omics data}
 \description{
-Main functions: \code{\link{secondaryFit}} for one secondary outcome and
+Main functions: \code{\link{secondaryFit}} for one secondary outcome, which
+returns a \code{\linkS4class{SecondaryFit}} object, and
 \code{\link{secondaryFitSE}} for every feature of a
 \code{SummarizedExperiment}.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/MartinChiaHsinLiu/secondaryCC}
+  \item Report bugs at \url{https://github.com/MartinChiaHsinLiu/secondaryCC/issues}
+}
+
+}
 \author{
-\strong{Maintainer}: Your Name \email{you@example.org}
+\strong{Maintainer}: Martin \email{martin@kmu.edu.tw}
 
 }
 \keyword{internal}

@@ -39,12 +39,13 @@ resampled separately); 0 for none.}
 iterations.}
 }
 \value{
-An object of class \code{secondaryFit}: \code{coefficients}
-    (intercept and slopes), \code{vcov} (asymptotic covariance of the
-    slopes, Theorem 1 of the paper), \code{disease} (disease-model
-    estimates), \code{converged}, \code{iterations}, \code{n},
-    \code{prevalence}, and with \code{B > 0} also \code{bootstrap} and
-    \code{vcovBoot}.
+An object of class \code{\linkS4class{SecondaryFit}} with the slots
+    \code{coefficients} (intercept and slopes), \code{vcov} (asymptotic
+    covariance of the slopes, Theorem 1 of the paper), \code{disease}
+    (disease-model estimates), \code{converged}, \code{iterations},
+    \code{n}, \code{prevalence} and, with \code{B > 0}, \code{bootstrap}
+    and \code{vcovBoot}. Read them with \code{coef()}, \code{vcov()} or
+    \code{$}.
 }
 \description{
 Estimates the regression of a secondary outcome \eqn{Y} on covariates
@@ -78,5 +79,5 @@ Wei J, Carroll RJ, Mueller UU, Van Keilegom I, Chatterjee N
     \doi{10.1111/j.1467-9868.2012.01052.x}
 }
 \seealso{
-\code{\link{secondaryFitSE}}
+\code{\link{secondaryFitSE}}, \code{\linkS4class{SecondaryFit}}
 }

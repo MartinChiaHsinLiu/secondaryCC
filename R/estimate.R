@@ -1,6 +1,10 @@
+# Assisted-by: Claude Sonnet 5.5 (Anthropic), used for code format cleanup to
+# meet the Bioconductor package requirements.
+
 # Core estimator of Wei, Carroll, Mueller, Van Keilegom and Chatterjee (2013),
 # JRSS-B, doi:10.1111/j.1467-9868.2012.01052.x. Equation numbers refer to the
-# paper; see dev/method_spec.md. Secondary model: Y = alpha + X beta + eps.
+# paper; see dev/method_spec.md on the dev-materials branch of the GitHub
+# repository. Secondary model: Y = alpha + X beta + eps.
 # Disease model: logit pr(D = 1 | Y, X, Z) = theta0 + thetaY Y + X thetaX +
 # Z thetaZ, where Z are covariates of the disease model only. The paper's
 # derivation holds with X replaced by (X, Z) in f_X, provided eps is

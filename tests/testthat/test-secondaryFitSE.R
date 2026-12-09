@@ -1,3 +1,6 @@
+# Assisted-by: Claude Sonnet 5.5 (Anthropic), used for code format cleanup to
+# meet the Bioconductor package requirements.
+
 makeSE <- function() {
     set.seed(8)
     sim <- simulateCaseControl(150L, 150L, thetaY = 0.5)

@@ -1,3 +1,6 @@
+# Assisted-by: Claude Sonnet 5.5 (Anthropic), used for code format cleanup to
+# meet the Bioconductor package requirements.
+
 # Plug-in asymptotic covariance of beta_hat (Theorem 1 and Appendix B of the
 # paper). With Q(beta) = sum_i q_i the estimating function of equation (9):
 #     beta_hat - beta = -M_beta^-1 n^-1 sum_i Lambda_i,

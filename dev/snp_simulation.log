@@ -1,7 +1,0 @@
-studies: 200  elapsed (s): 533 
-        method      mean     sd reject
-    pooled OLS -4.34e-02 0.0174  0.670
- controls only  3.43e-03 0.0229  0.075
-   secondaryCC  5.37e-05 0.0156  0.060
-mean SE of secondaryCC: 0.016 
-mean thetaY (truth -3.33): -3.34  mean thetaG (truth 0.647): 0.651  all converged: TRUE 

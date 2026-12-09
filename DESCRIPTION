@@ -2,8 +2,9 @@ Package: secondaryCC
 Type: Package
 Title: Robust Secondary Regression for Case-Control Omics Data
 Version: 0.99.0
-Authors@R: person("Your", "Name", email = "you@example.org",
-    role = c("aut", "cre"))
+Authors@R: person("Martin", "Liu", email = "martin@kmu.edu.tw",
+    role = c("aut", "cre"),
+    comment = c(affiliation = "Kaohsiung Medical University"))
 Description: Estimates the regression of a secondary outcome, such as a
     lipid or metabolite level, on covariates from case-control data. The
     estimator corrects for the case-control sampling without assuming a
@@ -13,6 +14,8 @@ Description: Estimates the regression of a secondary outcome, such as a
     asymptotic and stratified bootstrap standard errors, and features of a
     SummarizedExperiment can be analysed in parallel.
 License: Artistic-2.0
+URL: https://github.com/MartinChiaHsinLiu/secondaryCC
+BugReports: https://github.com/MartinChiaHsinLiu/secondaryCC/issues
 Encoding: UTF-8
 Depends: R (>= 4.3.0)
 Imports: stats, methods, SummarizedExperiment, BiocParallel, S4Vectors

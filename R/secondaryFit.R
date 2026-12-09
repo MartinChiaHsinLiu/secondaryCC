@@ -1,3 +1,7 @@
+# Assisted-by: Claude Sonnet 5.5 (Anthropic), used for code format cleanup to
+# meet the Bioconductor package requirements and to change this file for the
+# S4 result class.
+
 #' Robust secondary regression from case-control data
 #'
 #' Estimates the regression of a secondary outcome \eqn{Y} on covariates
@@ -26,19 +30,20 @@
 #' @param tol,maxit Convergence tolerance and maximum number of Newton
 #'     iterations.
 #'
-#' @return An object of class \code{secondaryFit}: \code{coefficients}
-#'     (intercept and slopes), \code{vcov} (asymptotic covariance of the
-#'     slopes, Theorem 1 of the paper), \code{disease} (disease-model
-#'     estimates), \code{converged}, \code{iterations}, \code{n},
-#'     \code{prevalence}, and with \code{B > 0} also \code{bootstrap} and
-#'     \code{vcovBoot}.
+#' @return An object of class \code{\linkS4class{SecondaryFit}} with the slots
+#'     \code{coefficients} (intercept and slopes), \code{vcov} (asymptotic
+#'     covariance of the slopes, Theorem 1 of the paper), \code{disease}
+#'     (disease-model estimates), \code{converged}, \code{iterations},
+#'     \code{n}, \code{prevalence} and, with \code{B > 0}, \code{bootstrap}
+#'     and \code{vcovBoot}. Read them with \code{coef()}, \code{vcov()} or
+#'     \code{$}.
 #'
 #' @references Wei J, Carroll RJ, Mueller UU, Van Keilegom I, Chatterjee N
 #'     (2013). Robust estimation for homoscedastic regression in the
 #'     secondary analysis of case-control data. Journal of the Royal
 #'     Statistical Society B, 75, 185-206.
 #'     \doi{10.1111/j.1467-9868.2012.01052.x}
-#' @seealso \code{\link{secondaryFitSE}}
+#' @seealso \code{\link{secondaryFitSE}}, \code{\linkS4class{SecondaryFit}}
 #' @examples
 #' ## population with a rare disease whose risk depends on y and x
 #' set.seed(1)
@@ -58,18 +63,19 @@ secondaryFit <- function(y, x, d, z = NULL, prevalence = NULL, B = 0L,
     x <- .nameColumns(inputs$x, "x")
     z <- if (is.null(inputs$z)) NULL else .nameColumns(inputs$z, "z")
     fit <- .estimate(y, x, d, prevalence, tol, maxit, z)
-    fit$vcov <- .asymptoticVcov(fit$coefficients[-1L], y, x, d, fit$par,
+    vc <- .asymptoticVcov(fit$coefficients[-1L], y, x, d, fit$par,
         prevalence)
+    boot <- NULL
+    vcBoot <- NULL
     if (B > 0L) {
         boot <- .bootstrap(y, x, d, prevalence, B, tol, maxit, z)
-        fit$bootstrap <- boot
-        fit$vcovBoot <- stats::cov(boot, use = "complete.obs")
+        vcBoot <- stats::cov(boot, use = "complete.obs")
     }
-    fit$par <- NULL
-    fit$n <- c(controls = sum(d == 0), cases = sum(d == 1))
-    fit$prevalence <- prevalence
-    class(fit) <- "secondaryFit"
-    fit
+    methods::new("SecondaryFit", coefficients = fit$coefficients, vcov = vc,
+        disease = fit$disease, converged = fit$converged,
+        iterations = fit$iterations,
+        n = c(controls = sum(d == 0), cases = sum(d == 1)),
+        prevalence = prevalence, bootstrap = boot, vcovBoot = vcBoot)
 }
 
 .nameColumns <- function(m, prefix) {
@@ -111,26 +117,4 @@ secondaryFit <- function(y, x, d, z = NULL, prevalence = NULL, B = 0L,
     boot <- t(matrix(boot, nrow = ncol(x) + 1L))
     colnames(boot) <- c("(Intercept)", colnames(x))
     boot
-}
-
-#' Print a secondaryFit object
-#'
-#' @param x A \code{secondaryFit} object.
-#' @param ... Not used.
-#' @return \code{x}, invisibly.
-#' @export
-print.secondaryFit <- function(x, ...) {
-    type <- if (is.null(x$prevalence)) "rare-disease approximation" else
-        paste0("known prevalence ", format(x$prevalence))
-    cat("Secondary regression from case-control data (", type, ")\n",
-        sep = "")
-    cat("Controls:", x$n[["controls"]], " Cases:", x$n[["cases"]], "\n")
-    est <- cbind(Estimate = x$coefficients,
-        SE = c(NA_real_, sqrt(diag(x$vcov))))
-    if (!is.null(x$vcovBoot)) {
-        est <- cbind(est, `Boot SE` = sqrt(diag(x$vcovBoot)))
-    }
-    print(est)
-    if (!isTRUE(x$converged)) cat("Warning: the fit did not converge\n")
-    invisible(x)
 }
