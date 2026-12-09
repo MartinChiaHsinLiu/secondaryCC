@@ -20,7 +20,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Martin \email{martin@kmu.edu.tw}
+\strong{Maintainer}: Martin Liu \email{martin@kmu.edu.tw} (Kaohsiung Medical University)
 
 }
 \keyword{internal}

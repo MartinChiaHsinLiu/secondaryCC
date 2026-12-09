@@ -1,6 +1,8 @@
 ---
 title: "Secondary regression from case-control data with secondaryCC"
-author: "Martin"
+author:
+- name: Martin Liu
+  affiliation: Kaohsiung Medical University
 date: "`r Sys.Date()`"
 output: BiocStyle::html_document
 vignette: >
