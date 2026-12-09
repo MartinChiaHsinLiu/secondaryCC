@@ -2,7 +2,7 @@
 
 **病例對照組學資料的穩健次要迴歸分析**
 
-[English](README.md) · 繁體中文
+[English](https://github.com/MartinChiaHsinLiu/secondaryCC/blob/main/README.md) · 繁體中文
 
 病例對照研究的資料常被拿來回答和疾病本身無關的問題，例如「每個脂質如何隨年齡、性別或 BMI 變化？」。但病例是刻意抽樣的，所以當這個測量值在考慮共變數之後仍能預測疾病，而且病例與對照的共變數分布不同時，直接在病例對照樣本上做迴歸就會得到有偏誤的答案。**secondaryCC** 同時使用病例與對照，估計連續型**次要表型**（secondary outcome，例如脂質、代謝物或其他定量的組學特徵）對共變數的族群迴歸，而且不需要假設迴歸誤差的分配。
 
@@ -324,9 +324,9 @@ secondaryFit(y, x, d, z = NULL, prevalence = NULL, B = 0L,
 | `B` | 分層拔靴法的重抽次數；0 表示不做。 |
 | `tol`、`maxit` | 收斂容許誤差，以及牛頓迭代的最大次數。 |
 
-`y`、`x`、`d`、`z` 都不可以有遺漏值，請先移除不完整的列。函數回傳一個 `secondaryFit` 類別的物件，是包含下列元素的 list：
+`y`、`x`、`d`、`z` 都不可以有遺漏值，請先移除不完整的列。函數回傳一個 S4 類別 `SecondaryFit` 的物件，有下列 slot。可用 `coef(fit)`（截距與斜率）、`vcov(fit)`（`type = "bootstrap"` 取得 bootstrap 共變異數矩陣）或 `fit$名稱` 讀取，例如 `fit$disease`：
 
-| 元素 | 內容 |
+| Slot | 內容 |
 |---|---|
 | `coefficients` | 次要迴歸的截距與斜率。 |
 | `vcov` | 斜率的漸近共變異數矩陣（論文定理 1）。 |
@@ -514,11 +514,11 @@ res[, c("feature", "term", "estimate", "se", "pvalue", "padj", "nCases")]
 
 1. **重現論文的模擬**（Wei 等人的表 1 與表 2，疾病罕見，150 或 500 位病例與同樣人數的對照）。在常態誤差下，以及疾病不依賴次要表型時的偏態誤差下，平均值、標準差、涵蓋率與效率都和論文一致；我們使用 150–200 組資料，而不是 1,000 組。在這些設定下，漸近標準誤與蒙地卡羅標準差相差約 10% 以內。例外情形見[假設與限制](#假設與限制)。
 2. **只進入疾病模型的共變數**是本套件在論文設定上的延伸：用 200 組資料的模擬顯示估計值沒有明顯偏誤，漸近標準誤與蒙地卡羅標準差一致（見[效果如何](#效果如何)）。
-3. **真值已知的真實資料。** 把整個研究族群當作真值，反覆從中抽出 400 位病例與 400 位對照：NHANES 成人（HDL 膽固醇、糖尿病）與 PROMIS 脂質體學研究（MetaboLights MTBLS4461，365 個脂質，糖尿病）。程式在 `dev/examples/`。
+3. **真值已知的真實資料。** 把整個研究族群當作真值，反覆從中抽出 400 位病例與 400 位對照：NHANES 成人（HDL 膽固醇、糖尿病）與 PROMIS 脂質體學研究（MetaboLights MTBLS4461，365 個脂質，糖尿病）。程式在 `dev/examples/`。PROMIS 的一份樣本已放進套件，名為 `promisLipids`，vignette 用它做分析。
 
 ## 文件
 
-- 函數說明：`?secondaryFit` 與 `?secondaryFitSE`。
+- 函數說明：`?secondaryFit`、`?secondaryFitSE` 與 `?SecondaryFit`（結果的類別）；範例資料：`?promisLipids`。
 - Vignette：以 `build_vignettes = TRUE` 安裝後，執行 `vignette("secondaryCC")`。
 - [`dev/method_spec.md`](dev/method_spec.md)：實作所依據的方法，逐式對照。
 - [`dev/explainer/`](dev/explainer)：繁體中文的圖文解說（HTML；請下載後用瀏覽器開啟）。
