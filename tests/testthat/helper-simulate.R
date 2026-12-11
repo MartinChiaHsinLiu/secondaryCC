@@ -1,5 +1,6 @@
-# Assisted-by: Claude Sonnet 5.5 (Anthropic), used for code format cleanup to
-# meet the Bioconductor package requirements.
+# Assisted-by: Claude Opus 5.5 (Anthropic), which wrote the code in this file,
+# and Claude Sonnet 5.5 (Anthropic), used for code format cleanup to meet the
+# Bioconductor package requirements.
 
 # Case-control sample from the simulation design of Wei et al. (2013),
 # section 5: X ~ U(0, 1), Y = X + eps (alpha = 0, beta = 1),

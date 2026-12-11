@@ -1,6 +1,7 @@
-# Assisted-by: Claude Sonnet 5.5 (Anthropic). The code format of this file
-# was cleaned up with this model to meet the Bioconductor package
-# requirements, and the imports for the S4 classes were added with it.
+# Assisted-by: Claude Opus 5.5 (Anthropic), which wrote this file, and Claude
+# Sonnet 5.5 (Anthropic). The code format of this file was cleaned up with
+# Sonnet 5.5 to meet the Bioconductor package requirements, and the imports
+# for the S4 classes were added with it.
 
 #' secondaryCC: robust secondary regression for case-control omics data
 #'

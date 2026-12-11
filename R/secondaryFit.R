@@ -1,6 +1,7 @@
-# Assisted-by: Claude Sonnet 5.5 (Anthropic), used for code format cleanup to
-# meet the Bioconductor package requirements and to change this file for the
-# S4 result class.
+# Assisted-by: Claude Opus 5.5 (Anthropic), which wrote the code in this file,
+# and Claude Sonnet 5.5 (Anthropic), used for code format cleanup to meet the
+# Bioconductor package requirements and to change this file for the S4 result
+# class.
 
 #' Robust secondary regression from case-control data
 #'

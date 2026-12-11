@@ -1,5 +1,6 @@
-# Assisted-by: Claude Sonnet 5.5 (Anthropic), used for code format cleanup to
-# meet the Bioconductor package requirements.
+# Assisted-by: Claude Opus 5.5 (Anthropic), which wrote the tests in this file,
+# and Claude Sonnet 5.5 (Anthropic), used for code format cleanup to meet the
+# Bioconductor package requirements.
 
 test_that("with thetaY = 0 the estimating equation gives pooled OLS", {
     set.seed(1)

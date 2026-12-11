@@ -15,9 +15,10 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-<!-- Assisted-by: Claude Sonnet 5.5 (Anthropic). The sections "Related tools"
-and "Real data: serum lipidomics in PROMIS" and the code of their chunks were
-written with this model; the other sections were edited with it to meet the
+<!-- Assisted-by: Claude Opus 5.5 (Anthropic) and Claude Sonnet 5.5 (Anthropic).
+The sections "Related tools" and "Real data: serum lipidomics in PROMIS" and
+the code of their chunks were written with Sonnet 5.5; the other sections were
+written with these two models and edited with Sonnet 5.5 to meet the
 Bioconductor package requirements. -->
 
 # Introduction

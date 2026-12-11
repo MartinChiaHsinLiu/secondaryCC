@@ -1,5 +1,6 @@
-# Assisted-by: Claude Sonnet 5.5 (Anthropic), used for code format cleanup to
-# meet the Bioconductor package requirements.
+# Assisted-by: Claude Opus 5.5 (Anthropic), which wrote the code in this file,
+# and Claude Sonnet 5.5 (Anthropic), used for code format cleanup to meet the
+# Bioconductor package requirements.
 
 # Core estimator of Wei, Carroll, Mueller, Van Keilegom and Chatterjee (2013),
 # JRSS-B, doi:10.1111/j.1467-9868.2012.01052.x. Equation numbers refer to the
